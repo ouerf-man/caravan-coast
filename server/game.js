@@ -1,5 +1,6 @@
 // Caravan Coast rules engine. Server-authoritative; every action is validated here.
 const { generateBoard, RES, shuffle, rint } = require('./board');
+const bot = require('./bot');
 
 const COST = {
   trail: { cedar: 1, clay: 1 },
@@ -609,14 +610,14 @@ class Game {
       if (!pl.bot) continue;
       if (pl._next && now < pl._next) continue;
       pl._next = now + 450;
-      const a = require('./bot').decide(this, pl);
+      const a = bot.decide(this, pl);
       if (a) { const e = this.act(id, a); if (e) { this.act(id, this.fallback(pl)); } }
       return true;
     }
     if (this.deadline && now >= this.deadline) {
       for (const id of waiting) {
         const pl = this.p(id);
-        const a = require('./bot').decide(this, pl, true);
+        const a = bot.decide(this, pl, true);
         if (a) { const e = this.act(id, a); if (e) this.act(id, this.fallback(pl)); }
         if (this.phase === 'play' && this.currentId() === id && !this.turn.pending && this.turn.rolled) this.act(id, { type: 'endTurn' });
       }
@@ -701,3 +702,6 @@ class Game {
 }
 
 module.exports = { Game, COST, SCROLL_NAMES, RES_NAMES, PIPS, total, has, emptyRes };
+
+// Rebuild a Game from JSON saved in storage.
+Game.fromJSON = data => Object.assign(Object.create(Game.prototype), data);

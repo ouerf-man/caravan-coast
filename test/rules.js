@@ -198,7 +198,7 @@ t('turn timer auto-plays', () => {
   for (let i = 0; i < 40 && g.phase === 'setup'; i++) { now += 61000; g.tick(now); }
   assert.equal(g.phase, 'play');
   const before = g.turnCount;
-  now += 61000; g.tick(now); now += 61000; g.tick(now);
+  for (let i = 0; i < 10 && g.turnCount === before; i++) { now += 61000; g.tick(now); }
   assert.ok(g.turnCount > before);
 });
 

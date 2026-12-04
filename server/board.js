@@ -1,6 +1,6 @@
 // Board generation: maps are drawn as ASCII art ('.' = land tile, 'D' = fixed Dunes,
 // ' ' = water). Rows use doubled coordinates, so each row is offset by one column.
-const crypto = require('crypto');
+const { rint } = require('./rand');
 
 const RES = ['cedar', 'clay', 'wool', 'dates', 'salt'];
 
@@ -86,7 +86,6 @@ const MAPS = {
   },
 };
 
-function rint(n) { return crypto.randomInt(n); }
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;

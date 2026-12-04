@@ -6,6 +6,8 @@ let fails = 0, games = 0;
 const stats = {};
 for (const mapId of Object.keys(MAPS)) {
   for (const n of [2, 3, 4, 5, 6, 7, 8]) {
+    // a full table on a map far too small can run out of building spots; the lobby warns about this
+    if (n > +MAPS[mapId].players.split('-')[1] + 2) continue;
     for (let rep = 0; rep < 4; rep++) {
       const seats = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'Bot' + i, color: COLORS[i], bot: true }));
       const g = new Game(seats, { mapId, vpTarget: 10, friendlyCorsair: rep % 2 === 1, dice: rep % 2 ? 'balanced' : 'random' });

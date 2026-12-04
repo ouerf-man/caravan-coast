@@ -3,6 +3,10 @@ const { RES } = require('./board');
 const PIPS = n => (n ? 6 - Math.abs(7 - n) : 0);
 const total = r => RES.reduce((s, k) => s + (r[k] || 0), 0);
 const has = (r, c) => RES.every(k => (r[k] || 0) >= (c[k] || 0));
+const COSTS = {
+  trail: { cedar: 1, clay: 1 }, village: { cedar: 1, clay: 1, wool: 1, dates: 1 },
+  kasbah: { dates: 2, salt: 3 }, scroll: { wool: 1, dates: 1, salt: 1 },
+};
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 function vertexScore(g, v, pl) {
@@ -110,7 +114,7 @@ function decide(g, pl, timeout = false) {
   if (b) return b;
   // bank trades toward a goal
   for (const goal of ['kasbah', 'village', 'scroll', 'trail']) {
-    const cost = g.constructor.COST?.[goal] || require('./game').COST[goal];
+    const cost = COSTS[goal];
     const t = tradeToward(g, pl, cost);
     if (t && (goal !== 'village' || g.legalVillages(id).length) && (goal !== 'kasbah' || g.legalKasbahs(id).length)) {
       pl._trades = (pl._trades || 0) + 1;
@@ -122,7 +126,7 @@ function decide(g, pl, timeout = false) {
 }
 
 function buildSomething(g, pl) {
-  const { COST } = require('./game');
+  const COST = COSTS;
   const id = pl.id;
   if (has(pl.res, COST.kasbah) && pl.kasbahsLeft > 0) {
     const k = g.legalKasbahs(id);

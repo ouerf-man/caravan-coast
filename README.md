@@ -9,6 +9,8 @@ npm install
 npm start          # http://localhost:3000
 ```
 
+That runs the plain Node server, which is the quickest way to try changes. To run on the same Cloudflare runtime that production uses, run `npm run dev` (wrangler dev) instead.
+
 Open the page, enter a name and tap **Create a private room**. Then tap **Share invite link** and send it to your friends. The host chooses the map and settings and starts the game. If a seat is empty, you can fill it with a bot.
 
 ## The game
@@ -63,16 +65,31 @@ If someone disconnects, they can reload the page to get back into their seat. Th
 - `server/board.js`: map shapes (ASCII art), tile and number shuffling, port placement
 - `server/game.js`: the rules engine. The server checks every action.
 - `server/bot.js`: the bots, also used when the turn timer runs out
-- `server/index.js`: HTTP and WebSocket server for rooms
-- `public/`: the browser client. Every name players see is in the `TEXT` object at the top of `app.js`.
+- `server/room.js`: one private room (lobby, seats, settings, chat, game). Both servers use it.
+- `worker/index.js`: Cloudflare Worker plus one Durable Object per room
+- `server/index.js`: plain Node server for local development
+- `public/`: the browser client. `art.js` draws all the board art as SVG. `app.js` has the UI, and every name players see is in its `TEXT` object.
 
 Tests:
 
 ```
-npm test                 # rule checks + 168 simulated bot games on every map and player count
-node test/e2e.js         # browser test: 2 phone players + a bot (needs Playwright)
+npm test                 # rule checks + 156 simulated bot games on every map and player count
+npm run test:browser     # browser test: desktop host + phone friend + a bot (needs Playwright)
+BASE=http://127.0.0.1:8787 npm run test:browser   # same test against `npm run dev`
 ```
 
-## Deploy
+## Deploy (Cloudflare Workers, free plan)
 
-The app is a single Node process with no database. Any host that supports WebSockets will run it, for example Render (`render.yaml` is included), Railway or Fly.io. Rooms live in memory and are cleared after 6 hours of inactivity.
+It runs on the free Workers plan. Static files are served as Workers Static Assets. Each room is a SQLite-backed Durable Object (free plan), and its WebSockets hibernate, so an idle room doesn't burn duration. Bots run on an in-memory timer, so they don't use storage writes. A room deletes itself after 48 hours without activity.
+
+**Easiest: Cloudflare builds it from GitHub.**
+
+1. Log in to the [Cloudflare dashboard](https://dash.cloudflare.com/). A free account works.
+2. Go to **Workers & Pages → Create → Import a repository**, connect GitHub and pick `caravan-coast`.
+3. Keep the defaults (deploy command `npx wrangler deploy`) and click **Deploy**.
+
+The game goes live at `https://caravan-coast.<your-subdomain>.workers.dev`, and every push to `main` redeploys it.
+
+**From your computer:** run `npx wrangler login` once, then `npm run deploy`.
+
+Rough free-plan budget per day: 100,000 Durable Object requests (incoming WebSocket messages count 20 to 1), 13,000 GB-s of duration and 100,000 storage row writes. A game saves once per move, so that's plenty for games with friends.
