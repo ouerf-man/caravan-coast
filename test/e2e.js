@@ -66,6 +66,7 @@ const RES = ['cedar', 'clay', 'wool', 'dates', 'salt'];
     return { kind: 'wait', st };
   });
 
+  const confirmChecked = new Set(); const confirmProblems = [];
   let shot = false, turns = 0, offerDone = false, done = false, rolled = false;
   const t0 = Date.now();
   while (Date.now() - t0 < (+process.env.LIMIT || 120000) && !done && turns < 14) {
@@ -74,7 +75,31 @@ const RES = ['cedar', 'clay', 'wool', 'dates', 'salt'];
       if (process.env.DEBUG) console.log(pages.indexOf(page), JSON.stringify(s));
       if (s.kind === 'done') { done = true; break; }
       if (s.kind === 'click') await page.click(s.sel, { timeout: 2000 }).catch(() => {});
-      if (s.kind === 'tap') await page.mouse.click(s.x, s.y);
+      if (s.kind === 'tap') {
+        await page.mouse.click(s.x, s.y);
+        // placements need a confirm: the first tap only previews the piece
+        const bar = await page.waitForSelector('[data-do=confirmPick]', { timeout: 1500 }).catch(() => null);
+        if (!bar) { confirmProblems.push('no confirm bar after tapping a spot'); }
+        else {
+          if (!confirmChecked.has(page)) {
+            confirmChecked.add(page);
+            const before = await page.evaluate(() => document.querySelectorAll('#L-dyn > g:not(.ghost) [filter] path').length);
+            await page.waitForTimeout(600);
+            await page.screenshot({ path: `${OUT}/9-confirm-${pages.indexOf(page)}.png` });
+            if (await page.evaluate(() => !document.querySelector('#svg .ghost'))) confirmProblems.push('no preview piece on the board');
+            await page.click('[data-do=cancelPick]');
+            if (await page.$('[data-do=confirmPick]')) confirmProblems.push('cancel did not close the confirm bar');
+            if (await page.$('#svg .ghost')) confirmProblems.push('cancel left the preview piece');
+            const after = await page.evaluate(() => document.querySelectorAll('#L-dyn > g:not(.ghost) [filter] path').length);
+            if (after !== before) confirmProblems.push('cancel changed the board');
+            // tapping the same spot twice also places it
+            await page.mouse.click(s.x, s.y); await page.waitForTimeout(150); await page.mouse.click(s.x, s.y);
+            await page.waitForTimeout(600);
+            if (await page.$('[data-do=confirmPick]')) confirmProblems.push('second tap on the same spot did not place');
+            console.log('confirm step: preview, cancel and double-tap checked');
+          } else await bar.click().catch(() => {});
+        }
+      }
       if (s.kind === 'click' && s.sel.includes('roll') && !rolled) {
         rolled = true; await page.waitForTimeout(500);
         await page.screenshot({ path: `${OUT}/2b-roll-anim-${pages.indexOf(page)}.png` });
@@ -121,6 +146,7 @@ const RES = ['cedar', 'clay', 'wool', 'dates', 'salt'];
   const log = await host.$$eval('.side .feed .li', d => d.slice(0, 8).map(x => x.textContent));
   console.log('turns ended by humans:', turns, 'trade tested:', offerDone, '\nrecent log:\n ' + log.join('\n '));
   console.log('page errors:', errors.length ? errors : 'none');
+  console.log('confirm problems:', confirmProblems.length ? [...new Set(confirmProblems)] : 'none');
   await browser.close(); srv?.kill();
-  process.exit(errors.length ? 1 : 0);
+  process.exit(errors.length || confirmProblems.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
