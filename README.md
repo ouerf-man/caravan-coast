@@ -76,6 +76,9 @@ Tests:
 npm test                 # rule checks + 156 simulated bot games on every map and player count
 npm run test:browser     # browser test: desktop host + phone friend + a bot (needs Playwright)
 BASE=http://127.0.0.1:8787 npm run test:browser   # same test against `npm run dev`
+npm run test:multiplayer # full matches over real WebSockets: 3, 4, 6 and 8 separate clients play to a win,
+                         # trading, discarding, moving the Corsair, playing Scrolls and dropping/rejoining
+BASE=https://<your-site> TABLES=3,4 npm run test:multiplayer   # same against the live site
 ```
 
 ## Deploy (Cloudflare Workers, free plan)

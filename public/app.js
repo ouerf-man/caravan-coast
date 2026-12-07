@@ -21,7 +21,7 @@ const icon = ART.icon;
 
 const S = {
   screen: 'home', code: null, pid: null, lobby: null, view: null, prev: null, chat: [], emote: null,
-  mode: null, sheet: null, sheetArg: null, draft: null, vb: null, bb: null, boardKey: null,
+  mode: null, pick: null, sheet: null, sheetArg: null, draft: null, vb: null, bb: null, boardKey: null,
   ws: null, connected: false, wantClose: false, retry: 0,
   sideTab: 'log', seenChat: 0, unread: 0, sound: true, lastRollN: 0, lastTurnKey: null,
 };
@@ -107,7 +107,7 @@ function onMessage(m) {
   if (reading) S.seenChat = S.chat.length; S.unread = Math.max(0, S.chat.length - S.seenChat);
   const was = S.screen;
   S.screen = m.view ? 'game' : 'lobby';
-  if (was !== S.screen) { S.sheet = null; S.mode = null; }
+  if (was !== S.screen) { S.sheet = null; S.mode = null; S.pick = null; }
   if (m.view) syncSheets();
   render();
   if (m.view) effects(S.prev, S.view);
@@ -129,6 +129,12 @@ function syncSheets() {
   if (v.phase !== 'ended') S.sawEnd = false;
   if (S.sheet === 'counter' && !v.trade) S.sheet = null;
   if (S.sheet === 'trade' && !(v.current === S.pid && v.turn?.rolled && !pend)) S.sheet = null;
+  if (S.pick) {
+    const { V, E, K, H } = legalSets();
+    const p = S.pick;
+    const ok = p.kind === 'trail' ? E.includes(p.id) : p.kind === 'corsair' ? H.includes(p.id) : p.kind === 'kasbah' ? K.includes(p.id) : V.includes(p.id);
+    if (!ok) S.pick = null;
+  }
   if (S.mode) {
     const L = v.me?.legal || {};
     const ok = S.mode === 'trail' ? L.trails?.length : S.mode === 'village' ? L.villages?.length : L.kasbahs?.length;
@@ -243,7 +249,7 @@ function renderGame() {
     $('#app').innerHTML = `<div class="game">
       <div class="topbar m-only"></div>
       <div class="board"><svg id="svg"><g id="L-static"></g><g id="L-dyn"></g></svg>
-        <div class="status"></div><div class="offerwrap"></div>
+        <div class="status"></div><div class="offerwrap"></div><div class="confirmwrap"></div>
         <div class="tools"><button class="btn" data-do="zin" aria-label="zoom in">${icon('zoomin', 22)}</button><button class="btn" data-do="zout" aria-label="zoom out">${icon('zoomout', 22)}</button><button class="btn" data-do="zfit" aria-label="fit board">${icon('fit', 22)}</button><button class="btn" data-do="menu" aria-label="menu">${icon('menu', 22)}</button></div>
         <button class="dicebox" data-do="dice" aria-label="dice history"></button>
         <div id="fxboard"></div>
@@ -266,6 +272,7 @@ function renderGame() {
   $('.status').innerHTML = statusHTML();
   $('.dicebox').innerHTML = v.lastRoll ? dieHTML(v.lastRoll[0]) + dieHTML(v.lastRoll[1], 'red') : icon('dice', 30);
   $('.offerwrap').innerHTML = offerHTML();
+  $('.confirmwrap').innerHTML = confirmHTML();
   $('.dock').innerHTML = dockHTML();
   $('#sheet').innerHTML = sheetHTML();
   const feed = $('.side .feed'); if (feed && S.sideTab !== 'rules') feed.scrollTop = 0;
@@ -355,6 +362,7 @@ function dynBoard() {
     const p = b.vertices[vid];
     o.push(`<g class="spot" data-vertex="${vid}" transform="translate(${p.x * SC} ${p.y * SC})"><circle r="18" fill="transparent"/><circle class="pulse" r="9" fill="#fff" opacity=".45"/><circle r="7" fill="#fff" stroke="#0b2d3a" stroke-width="2.5"/></g>`);
   }
+  o.push(pickGhost(b));
   return o.join('');
 }
 
@@ -690,6 +698,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'chatin') handle('chat');
   if (e.key === 'Enter' && e.target.id === 'joincode') handle('joincode');
   if (e.key === 'Enter' && e.target.id === 'name') handle(roomFromUrl() ? 'join' : 'create');
+  if (S.pick && e.key === 'Enter' && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); confirmPick(); return; }
+  if (e.key === 'Escape' && S.pick) { S.pick = null; render(); return; }
   if (e.key === 'Escape') { if (S.sheet && !['discard', 'steal'].includes(S.sheet)) { S.sheet = null; render(); } else if (S.mode) { S.mode = null; render(); } }
 });
 window.addEventListener('resize', () => { if (S.screen === 'game') render(); });
@@ -723,11 +733,13 @@ function handle(what, el) {
     case 'start': send({ t: 'start' }); return;
     case 'rematch': send({ t: 'rematch' }); S.sheet = null; return;
     case 'roll': act({ type: 'roll' }); return;
-    case 'endTurn': S.mode = null; act({ type: 'endTurn' }); return;
-    case 'pass': S.mode = null; act({ type: 'pass' }); return;
+    case 'endTurn': S.mode = null; S.pick = null; act({ type: 'endTurn' }); return;
+    case 'pass': S.mode = null; S.pick = null; act({ type: 'pass' }); return;
     case 'skipRoute': act({ type: 'skipRoute' }); return;
     case 'buyScroll': act({ type: 'buyScroll' }); return;
-    case 'mode': S.mode = S.mode === el.dataset.m ? null : el.dataset.m; render(); return;
+    case 'mode': S.mode = S.mode === el.dataset.m ? null : el.dataset.m; S.pick = null; render(); return;
+    case 'confirmPick': confirmPick(); return;
+    case 'cancelPick': S.pick = null; render(); return;
     case 'trade': S.sheet = 'trade'; S.draft = { give: emptyRes(), want: emptyRes() }; render(); return;
     case 'quickbank': S.sheet = 'quickbank'; S.sheetArg = el.dataset.k; render(); return;
     case 'quickbankGet': if (el.dataset.k === S.sheetArg) return; act({ type: 'bankTrade', give: S.sheetArg, get: el.dataset.k }); S.sheet = null; render(); return;
@@ -779,17 +791,67 @@ function handle(what, el) {
   }
 }
 
+// Placing a piece takes two steps so a slip of the finger never costs a game:
+// the first tap shows the piece where it would go, then Confirm (or a second tap on the same spot) places it.
+function pickFor(g) {
+  const v = S.view;
+  if (g.dataset.hex != null) return { kind: 'corsair', id: +g.dataset.hex, a: { type: 'moveCorsair', hex: +g.dataset.hex } };
+  if (g.dataset.edge != null) {
+    const e = +g.dataset.edge;
+    return { kind: 'trail', id: e, a: v.phase === 'setup' ? { type: 'placeTrail', edge: e } : { type: 'build', what: 'trail', edge: e } };
+  }
+  if (g.dataset.vertex != null) {
+    const x = +g.dataset.vertex;
+    if (v.phase === 'setup') return { kind: 'village', id: x, a: { type: 'placeVillage', vertex: x } };
+    const what = S.mode === 'kasbah' ? 'kasbah' : 'village';
+    return { kind: what, id: x, a: { type: 'build', what, vertex: x } };
+  }
+  return null;
+}
 function boardTap(target) {
   const v = S.view; if (!v) return;
   const g = target.closest('[data-vertex],[data-edge],[data-hex]');
-  if (!g) { if (S.mode) { S.mode = null; render(); } return; }
-  if (g.dataset.hex != null) return act({ type: 'moveCorsair', hex: +g.dataset.hex });
-  if (v.phase === 'setup') {
-    if (g.dataset.vertex != null) return act({ type: 'placeVillage', vertex: +g.dataset.vertex });
-    if (g.dataset.edge != null) return act({ type: 'placeTrail', edge: +g.dataset.edge });
+  if (!g) {
+    if (S.pick) { S.pick = null; render(); return; }
+    if (S.mode) { S.mode = null; render(); }
+    return;
   }
-  if (g.dataset.edge != null) return act({ type: 'build', what: 'trail', edge: +g.dataset.edge });
-  if (g.dataset.vertex != null) return act({ type: 'build', what: S.mode === 'kasbah' ? 'kasbah' : 'village', vertex: +g.dataset.vertex });
+  const p = pickFor(g);
+  if (!p) return;
+  if (S.pick && S.pick.kind === p.kind && S.pick.id === p.id) return confirmPick();
+  S.pick = p; render();
+}
+function confirmPick() {
+  const p = S.pick; if (!p) return;
+  S.pick = null;
+  act(p.a);
+  render();
+}
+function pickLabel(p) {
+  return p.kind === 'corsair' ? `Send the ${TEXT.corsair} here?` : p.kind === 'kasbah' ? `Upgrade to a ${TEXT.kasbah} here?` : `Place your ${TEXT[p.kind]} here?`;
+}
+function confirmHTML() {
+  const p = S.pick; if (!p) return '';
+  const verb = p.kind === 'corsair' ? 'Send' : p.kind === 'kasbah' ? 'Upgrade' : 'Place';
+  return `<div class="confirm" role="dialog" aria-label="${esc(pickLabel(p))}"><span class="q">${esc(pickLabel(p))}</span>
+    <button class="btn small" data-do="cancelPick" aria-label="cancel">${icon('close', 18)}<span>Cancel</span></button>
+    <button class="btn primary" data-do="confirmPick">${icon('check', 20)}<span>${verb}</span></button></div>`;
+}
+// drawn on top of the board where the piece would go
+function pickGhost(b) {
+  const p = S.pick; if (!p) return '';
+  const col = pColor(S.pid);
+  if (p.kind === 'trail') {
+    const e = b.edges[p.id], a = b.vertices[e.v[0]], c = b.vertices[e.v[1]], f = .17;
+    const x1 = (a.x + (c.x - a.x) * f) * SC, y1 = (a.y + (c.y - a.y) * f) * SC, x2 = (c.x + (a.x - c.x) * f) * SC, y2 = (c.y + (a.y - c.y) * f) * SC;
+    return `<g class="ghost" data-edge="${p.id}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="17" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1b1b1b" stroke-width="11" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="7" stroke-linecap="round"/></g>`;
+  }
+  if (p.kind === 'corsair') {
+    const h = b.hexes[p.id];
+    return `<g class="ghost" data-hex="${p.id}"><polygon points="${hp(h.x, h.y, .9)}" fill="#000" fill-opacity=".25" stroke="#fff" stroke-width="5"/><g transform="translate(${(h.x + .45) * SC} ${(h.y - .38) * SC})">${ART.corsair()}</g></g>`;
+  }
+  const v = b.vertices[p.id];
+  return `<g class="ghost" data-vertex="${p.id}" transform="translate(${v.x * SC} ${v.y * SC})"><circle r="24" fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width="3"/>${p.kind === 'kasbah' ? ART.kasbah(col) : ART.village(col)}</g>`;
 }
 
 // ---------------- pan & zoom ----------------
@@ -811,7 +873,7 @@ function setupPanZoom(el) {
     return { x: ox + (x - r.left) * s, y: oy + (y - r.top) * s, s };
   };
   el.addEventListener('pointerdown', e => {
-    if (e.target.closest('button,.offer,.dicebox,.tools')) return;
+    if (e.target.closest('button,.offer,.dicebox,.tools,.confirm')) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) { moved = 0; startTarget = e.target; }
     if (pts.size === 2) { const [a, b] = [...pts.values()]; lastDist = Math.hypot(a.x - b.x, a.y - b.y); }

@@ -267,3 +267,18 @@ label.lbl { display: block; font-size: 13px; font-weight: 800; color: var(--ink-
   .dock .hand .card { width: 58px; flex: none; }
   .dock .actions { margin-top: 0; flex: 1; }
 }
+
+/* two-step placement: the piece shows where it would go until the player confirms */
+.confirmwrap { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100% - 20px); }
+.confirm { display: flex; align-items: center; gap: 8px; background: var(--parch); border-radius: 999px; padding: 6px 6px 6px 16px; box-shadow: var(--shadow); animation: up .18s; }
+.confirm .q { font-weight: 800; font-size: 15px; margin-right: 4px; }
+.confirm .btn { gap: 6px; }
+.confirm .btn.primary { min-width: 110px; font-size: 16px; }
+#svg .ghost { pointer-events: all; animation: ghost 1s ease-in-out infinite alternate; }
+@keyframes ghost { from { opacity: 1; } to { opacity: .75; } }
+@media (max-width: 480px) {
+  .confirmwrap { left: 62px; right: 10px; transform: none; width: auto; }
+  .confirm { flex-wrap: wrap; border-radius: 20px; padding: 10px; }
+  .confirm .q { width: 100%; text-align: center; margin: 0 0 2px; }
+  .confirm .btn { flex: 1; min-height: 48px; }
+}
