@@ -43,6 +43,8 @@ class Client {
         if (m.t === 'joined') { this.pid = m.pid; this.token = m.token; this.code = m.code; clearTimeout(timer); resolve(); }
         if (m.t === 'update') this.onUpdate(m);
         if (m.t === 'error') this.onError(m.msg);
+        // the server answers messages in order, so the pong sent after a move means its result has arrived
+        if (m.t === 'pong' && this.inflight) this.inflight = null;
       });
       ws.on('error', e => { clearTimeout(timer); if (!this.closedOnPurpose) reject(e); });
       // like the real app: if the server drops us (deploy, restart), come back with the saved token
@@ -59,21 +61,20 @@ class Client {
     });
   }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
-  act(a) { this.inflight = { a, at: Date.now(), v: this.view?.version }; this.lastAct = a; this.send({ t: 'act', a }); }
+  act(a) { this.inflight = { a, at: Date.now(), v: this.view?.version }; this.lastAct = a; this.send({ t: 'act', a }); this.send({ t: 'ping' }); }
   onError(msg) {
     if (msg === 'Server error') this.serverErrors.push(JSON.stringify(this.lastAct));
     // The client offered this move from its own view's legal list: a rejection means view and engine disagree.
     if (this.inflight?.trusted) this.g.problems.push(`${this.name}: server refused a move its view said was legal: ${JSON.stringify(this.inflight.a)} -> ${msg}`);
     if (msg === 'No place for trails') this.routeBlocked = this.view?.turnKey;
     this.errors.push(`${msg} <- ${JSON.stringify(this.inflight?.a)}`);
-    this.inflight = null;
+    if (this.inflight) this.inflight.refused = true;
   }
   onUpdate(m) {
     this.lobby = m.lobby;
     const prev = this.view;
     this.view = m.view;
     if (m.view) m.view.turnKey = `${m.view.current}:${m.view.log.filter(l => /'s turn\.$/.test(l.msg)).length}:${m.view.diceHist.reduce((a, b) => a + b, 0)}`;
-    if (this.inflight && (!prev || !m.view || m.view.version !== this.inflight.v)) this.inflight = null;
     if (m.view) this.g.check(this, m.view);
   }
   async drop() {
