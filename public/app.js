@@ -818,8 +818,9 @@ function boardTap(target) {
   }
   const p = pickFor(g);
   if (!p) return;
-  if (S.pick && S.pick.kind === p.kind && S.pick.id === p.id) return confirmPick();
-  S.pick = p; render();
+  // a second tap on the same spot confirms, but not a quick double-tap, which would skip the preview
+  if (S.pick && S.pick.kind === p.kind && S.pick.id === p.id) { if (Date.now() - S.pick.at > 600) confirmPick(); return; }
+  S.pick = { ...p, at: Date.now() }; render();
 }
 function confirmPick() {
   const p = S.pick; if (!p) return;
