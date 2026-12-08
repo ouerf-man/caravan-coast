@@ -54,6 +54,8 @@ const ART = (() => {
       <pattern id="waves" width="40" height="22" patternUnits="userSpaceOnUse"><path d="M0 11 q5-5 10 0 t10 0" stroke="#ffffff" stroke-opacity=".10" stroke-width="2" fill="none"/><path d="M20 22 q5-5 10 0 t10 0" stroke="#ffffff" stroke-opacity=".07" stroke-width="2" fill="none"/></pattern>
       <radialGradient id="tokenG" cx=".4" cy=".35"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadcbc"/></radialGradient>
       <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#1b1208" flood-opacity=".55"/></filter>
+      <!-- trails: a straight vertical or horizontal line has a zero-width box, so a percentage filter region would hide it -->
+      <filter id="softline" filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="8000" height="8000"><feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#1b1208" flood-opacity=".55"/></filter>
       <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <clipPath id="hexclip"><polygon points="${HEX(48)}"/></clipPath>`;
     for (const [k, t] of Object.entries(TILES)) {

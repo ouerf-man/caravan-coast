@@ -341,7 +341,7 @@ function dynBoard() {
     const e = b.edges[eid], a = b.vertices[e.v[0]], c = b.vertices[e.v[1]];
     const f = .17, x1 = (a.x + (c.x - a.x) * f) * SC, y1 = (a.y + (c.y - a.y) * f) * SC, x2 = (c.x + (a.x - c.x) * f) * SC, y2 = (c.y + (a.y - c.y) * f) * SC;
     const isNew = prev && prev.trails && prev.trails[eid] == null;
-    o.push(`<g class="${isNew ? 'newpiece' : ''}" filter="url(#soft)"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1b1b1b" stroke-width="11" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${pColor(owner)}" stroke-width="7" stroke-linecap="round"/><line x1="${x1}" y1="${y1 - 1.5}" x2="${x2}" y2="${y2 - 1.5}" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/></g>`);
+    o.push(`<g class="${isNew ? 'newpiece' : ''}" filter="url(#softline)"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1b1b1b" stroke-width="11" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${pColor(owner)}" stroke-width="7" stroke-linecap="round"/><line x1="${x1}" y1="${y1 - 1.5}" x2="${x2}" y2="${y2 - 1.5}" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/></g>`);
   }
   for (const eid of E) {
     const e = b.edges[eid], a = b.vertices[e.v[0]], c = b.vertices[e.v[1]];
